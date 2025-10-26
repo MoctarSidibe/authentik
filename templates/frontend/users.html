@@ -1,0 +1,229 @@
+{% extends 'frontend/base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-users me-2"></i>
+                    Gestion des utilisateurs
+                </h5>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createUserModal">
+                    <i class="fas fa-plus me-1"></i>
+                    Nouvel utilisateur
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="usersTable">
+                        <thead>
+                            <tr>
+                                <th>Nom d'utilisateur</th>
+                                <th>Email</th>
+                                <th>Nom complet</th>
+                                <th>Statut</th>
+                                <th>Vérifié</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="6" class="text-center">
+                                    <div class="spinner-border" role="status">
+                                        <span class="visually-hidden">Chargement...</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de création d'utilisateur -->
+<div class="modal fade" id="createUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Créer un nouvel utilisateur</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createUserForm">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Nom d'utilisateur</label>
+                        <input type="text" class="form-control" id="username" name="username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="email" name="email" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="first_name" class="form-label">Prénom</label>
+                                <input type="text" class="form-control" id="first_name" name="first_name">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="last_name" class="form-label">Nom</label>
+                                <input type="text" class="form-control" id="last_name" name="last_name">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Mot de passe</label>
+                        <input type="password" class="form-control" id="password" name="password" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password_confirm" class="form-label">Confirmer le mot de passe</label>
+                        <input type="password" class="form-control" id="password_confirm" name="password_confirm" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-primary" onclick="createUser()">Créer</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    loadUsers();
+});
+
+function loadUsers() {
+    $.ajax({
+        url: '/api/users/',
+        method: 'GET',
+        headers: {
+            'Authorization': 'Token ' + getAuthToken()
+        },
+        success: function(data) {
+            displayUsers(data.results);
+        },
+        error: function(xhr) {
+            console.error('Erreur lors du chargement des utilisateurs:', xhr);
+            $('#usersTable tbody').html('<tr><td colspan="6" class="text-center text-danger">Erreur lors du chargement</td></tr>');
+        }
+    });
+}
+
+function displayUsers(users) {
+    const tbody = $('#usersTable tbody');
+    tbody.empty();
+    
+    if (users.length === 0) {
+        tbody.html('<tr><td colspan="6" class="text-center text-muted">Aucun utilisateur trouvé</td></tr>');
+        return;
+    }
+    
+    users.forEach(function(user) {
+        const row = `
+            <tr>
+                <td>${user.username}</td>
+                <td>${user.email}</td>
+                <td>${user.first_name} ${user.last_name}</td>
+                <td>
+                    <span class="badge ${user.is_active ? 'bg-success' : 'bg-danger'}">
+                        ${user.is_active ? 'Actif' : 'Inactif'}
+                    </span>
+                </td>
+                <td>
+                    <span class="badge ${user.is_verified ? 'bg-success' : 'bg-warning'}">
+                        ${user.is_verified ? 'Vérifié' : 'Non vérifié'}
+                    </span>
+                </td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary" onclick="editUser(${user.id})">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteUser(${user.id})">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+        tbody.append(row);
+    });
+}
+
+function createUser() {
+    const formData = {
+        username: $('#username').val(),
+        email: $('#email').val(),
+        first_name: $('#first_name').val(),
+        last_name: $('#last_name').val(),
+        password: $('#password').val(),
+        password_confirm: $('#password_confirm').val()
+    };
+    
+    $.ajax({
+        url: '/api/users/',
+        method: 'POST',
+        headers: {
+            'Authorization': 'Token ' + getAuthToken(),
+            'Content-Type': 'application/json'
+        },
+        data: JSON.stringify(formData),
+        success: function(data) {
+            $('#createUserModal').modal('hide');
+            $('#createUserForm')[0].reset();
+            loadUsers();
+            showAlert('Utilisateur créé avec succès', 'success');
+        },
+        error: function(xhr) {
+            const errors = xhr.responseJSON;
+            showAlert('Erreur lors de la création: ' + JSON.stringify(errors), 'danger');
+        }
+    });
+}
+
+function editUser(userId) {
+    // Implémentation de l'édition d'utilisateur
+    showAlert('Fonctionnalité d\'édition à implémenter', 'info');
+}
+
+function deleteUser(userId) {
+    if (confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ?')) {
+        $.ajax({
+            url: `/api/users/${userId}/`,
+            method: 'DELETE',
+            headers: {
+                'Authorization': 'Token ' + getAuthToken()
+            },
+            success: function() {
+                loadUsers();
+                showAlert('Utilisateur supprimé avec succès', 'success');
+            },
+            error: function(xhr) {
+                showAlert('Erreur lors de la suppression', 'danger');
+            }
+        });
+    }
+}
+
+function getAuthToken() {
+    return localStorage.getItem('authToken') || '';
+}
+
+function showAlert(message, type) {
+    const alertHtml = `
+        <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    $('.main-content').prepend(alertHtml);
+    setTimeout(() => $('.alert').fadeOut(), 5000);
+}
+</script>
+{% endblock %}

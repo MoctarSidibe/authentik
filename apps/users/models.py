@@ -1,0 +1,26 @@
+from django.db import models
+from django.contrib.auth.models import AbstractUser
+from django.utils.translation import gettext_lazy as _
+
+
+class User(AbstractUser):
+    """
+    Modèle utilisateur personnalisé avec des champs supplémentaires
+    """
+    email = models.EmailField(_('adresse email'), unique=True)
+    phone = models.CharField(_('téléphone'), max_length=20, blank=True)
+    avatar = models.ImageField(_('avatar'), upload_to='avatars/', blank=True, null=True)
+    is_verified = models.BooleanField(_('vérifié'), default=False)
+    created_at = models.DateTimeField(_('créé le'), auto_now_add=True)
+    updated_at = models.DateTimeField(_('modifié le'), auto_now=True)
+    
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['username']
+    
+    class Meta:
+        verbose_name = _('utilisateur')
+        verbose_name_plural = _('utilisateurs')
+        ordering = ['-created_at']
+    
+    def __str__(self):
+        return self.email

@@ -1,0 +1,205 @@
+{% extends 'frontend/base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-clipboard-list me-2"></i>
+                    Journaux d'audit
+                </h5>
+            </div>
+            <div class="card-body">
+                <!-- Filtres -->
+                <div class="row mb-3">
+                    <div class="col-md-3">
+                        <select class="form-select" id="actionFilter">
+                            <option value="">Toutes les actions</option>
+                            <option value="create">Création</option>
+                            <option value="read">Lecture</option>
+                            <option value="update">Modification</option>
+                            <option value="delete">Suppression</option>
+                            <option value="login">Connexion</option>
+                            <option value="logout">Déconnexion</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" class="form-control" id="userFilter" placeholder="Filtrer par utilisateur">
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" class="form-control" id="resourceFilter" placeholder="Filtrer par ressource">
+                    </div>
+                    <div class="col-md-3">
+                        <button class="btn btn-primary w-100" onclick="applyFilters()">
+                            <i class="fas fa-filter me-1"></i>
+                            Filtrer
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="table table-hover" id="auditLogsTable">
+                        <thead>
+                            <tr>
+                                <th>Utilisateur</th>
+                                <th>Action</th>
+                                <th>Ressource</th>
+                                <th>Adresse IP</th>
+                                <th>Date</th>
+                                <th>Détails</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="6" class="text-center">
+                                    <div class="spinner-border" role="status">
+                                        <span class="visually-hidden">Chargement...</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    loadAuditLogs();
+});
+
+function loadAuditLogs(filters = {}) {
+    let url = '/api/permissions/audit-logs/';
+    const params = new URLSearchParams();
+    
+    if (filters.action) params.append('action', filters.action);
+    if (filters.user) params.append('user', filters.user);
+    if (filters.resource) params.append('resource', filters.resource);
+    
+    if (params.toString()) {
+        url += '?' + params.toString();
+    }
+    
+    $.ajax({
+        url: url,
+        method: 'GET',
+        headers: {
+            'Authorization': 'Token ' + getAuthToken()
+        },
+        success: function(data) {
+            displayAuditLogs(data.results);
+        },
+        error: function(xhr) {
+            console.error('Erreur lors du chargement des journaux:', xhr);
+            $('#auditLogsTable tbody').html('<tr><td colspan="6" class="text-center text-danger">Erreur lors du chargement</td></tr>');
+        }
+    });
+}
+
+function displayAuditLogs(logs) {
+    const tbody = $('#auditLogsTable tbody');
+    tbody.empty();
+    
+    if (logs.length === 0) {
+        tbody.html('<tr><td colspan="6" class="text-center text-muted">Aucun journal trouvé</td></tr>');
+        return;
+    }
+    
+    logs.forEach(function(log) {
+        const actionBadge = getActionBadge(log.action);
+        const details = log.details ? JSON.stringify(log.details) : '-';
+        
+        const row = `
+            <tr>
+                <td>${log.user_email}</td>
+                <td>${actionBadge}</td>
+                <td><code>${log.resource}</code></td>
+                <td>${log.ip_address || '-'}</td>
+                <td>${new Date(log.created_at).toLocaleString('fr-FR')}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-info" onclick="showDetails('${details}')">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+        tbody.append(row);
+    });
+}
+
+function getActionBadge(action) {
+    const badges = {
+        'create': '<span class="badge bg-success">Création</span>',
+        'read': '<span class="badge bg-info">Lecture</span>',
+        'update': '<span class="badge bg-warning">Modification</span>',
+        'delete': '<span class="badge bg-danger">Suppression</span>',
+        'login': '<span class="badge bg-primary">Connexion</span>',
+        'logout': '<span class="badge bg-secondary">Déconnexion</span>'
+    };
+    return badges[action] || `<span class="badge bg-light text-dark">${action}</span>`;
+}
+
+function applyFilters() {
+    const filters = {
+        action: $('#actionFilter').val(),
+        user: $('#userFilter').val(),
+        resource: $('#resourceFilter').val()
+    };
+    
+    loadAuditLogs(filters);
+}
+
+function showDetails(details) {
+    if (details === '-') {
+        showAlert('Aucun détail disponible', 'info');
+        return;
+    }
+    
+    const modalHtml = `
+        <div class="modal fade" id="detailsModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Détails de l'action</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <pre class="bg-light p-3 rounded">${details}</pre>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    $('body').append(modalHtml);
+    $('#detailsModal').modal('show');
+    
+    $('#detailsModal').on('hidden.bs.modal', function() {
+        $(this).remove();
+    });
+}
+
+function getAuthToken() {
+    return localStorage.getItem('authToken') || '';
+}
+
+function showAlert(message, type) {
+    const alertHtml = `
+        <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    $('.main-content').prepend(alertHtml);
+    setTimeout(() => $('.alert').fadeOut(), 5000);
+}
+</script>
+{% endblock %}

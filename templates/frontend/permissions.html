@@ -1,0 +1,198 @@
+{% extends 'frontend/base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-key me-2"></i>
+                    Gestion des permissions
+                </h5>
+                <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#createPermissionModal">
+                    <i class="fas fa-plus me-1"></i>
+                    Nouvelle permission
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="permissionsTable">
+                        <thead>
+                            <tr>
+                                <th>Nom</th>
+                                <th>Code</th>
+                                <th>Description</th>
+                                <th>Créé le</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="5" class="text-center">
+                                    <div class="spinner-border" role="status">
+                                        <span class="visually-hidden">Chargement...</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de création de permission -->
+<div class="modal fade" id="createPermissionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Créer une nouvelle permission</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createPermissionForm">
+                    <div class="mb-3">
+                        <label for="permission_name" class="form-label">Nom de la permission</label>
+                        <input type="text" class="form-control" id="permission_name" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="permission_codename" class="form-label">Code de la permission</label>
+                        <input type="text" class="form-control" id="permission_codename" name="codename" required>
+                        <div class="form-text">Exemple: read_users, write_reports, admin_system</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="permission_description" class="form-label">Description</label>
+                        <textarea class="form-control" id="permission_description" name="description" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-warning" onclick="createPermission()">Créer</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    loadPermissions();
+});
+
+function loadPermissions() {
+    $.ajax({
+        url: '/api/permissions/',
+        method: 'GET',
+        headers: {
+            'Authorization': 'Token ' + getAuthToken()
+        },
+        success: function(data) {
+            displayPermissions(data.results);
+        },
+        error: function(xhr) {
+            console.error('Erreur lors du chargement des permissions:', xhr);
+            $('#permissionsTable tbody').html('<tr><td colspan="5" class="text-center text-danger">Erreur lors du chargement</td></tr>');
+        }
+    });
+}
+
+function displayPermissions(permissions) {
+    const tbody = $('#permissionsTable tbody');
+    tbody.empty();
+    
+    if (permissions.length === 0) {
+        tbody.html('<tr><td colspan="5" class="text-center text-muted">Aucune permission trouvée</td></tr>');
+        return;
+    }
+    
+    permissions.forEach(function(permission) {
+        const row = `
+            <tr>
+                <td>${permission.name}</td>
+                <td><code>${permission.codename}</code></td>
+                <td>${permission.description || '-'}</td>
+                <td>${new Date(permission.created_at).toLocaleDateString('fr-FR')}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary" onclick="editPermission(${permission.id})">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deletePermission(${permission.id})">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+        tbody.append(row);
+    });
+}
+
+function createPermission() {
+    const formData = {
+        name: $('#permission_name').val(),
+        codename: $('#permission_codename').val(),
+        description: $('#permission_description').val()
+    };
+    
+    $.ajax({
+        url: '/api/permissions/',
+        method: 'POST',
+        headers: {
+            'Authorization': 'Token ' + getAuthToken(),
+            'Content-Type': 'application/json'
+        },
+        data: JSON.stringify(formData),
+        success: function(data) {
+            $('#createPermissionModal').modal('hide');
+            $('#createPermissionForm')[0].reset();
+            loadPermissions();
+            showAlert('Permission créée avec succès', 'success');
+        },
+        error: function(xhr) {
+            const errors = xhr.responseJSON;
+            showAlert('Erreur lors de la création: ' + JSON.stringify(errors), 'danger');
+        }
+    });
+}
+
+function editPermission(permissionId) {
+    showAlert('Fonctionnalité d\'édition à implémenter', 'info');
+}
+
+function deletePermission(permissionId) {
+    if (confirm('Êtes-vous sûr de vouloir supprimer cette permission ?')) {
+        $.ajax({
+            url: `/api/permissions/${permissionId}/`,
+            method: 'DELETE',
+            headers: {
+                'Authorization': 'Token ' + getAuthToken()
+            },
+            success: function() {
+                loadPermissions();
+                showAlert('Permission supprimée avec succès', 'success');
+            },
+            error: function(xhr) {
+                showAlert('Erreur lors de la suppression', 'danger');
+            }
+        });
+    }
+}
+
+function getAuthToken() {
+    return localStorage.getItem('authToken') || '';
+}
+
+function showAlert(message, type) {
+    const alertHtml = `
+        <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    $('.main-content').prepend(alertHtml);
+    setTimeout(() => $('.alert').fadeOut(), 5000);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends 'frontend/base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-center">
+                <h1 class="display-4 mb-4">
+                    <i class="fas fa-shield-alt text-primary"></i>
+                </h1>
+                <h2 class="mb-4">{{ welcome_message }}</h2>
+                <p class="lead mb-4">
+                    Authentik IAM est un système complet de gestion des identités et des accès 
+                    conçu pour sécuriser vos applications et données.
+                </p>
+                
+                {% if user.is_authenticated %}
+                    <a href="{% url 'frontend:dashboard' %}" class="btn btn-primary btn-lg">
+                        <i class="fas fa-tachometer-alt me-2"></i>
+                        Accéder au tableau de bord
+                    </a>
+                {% else %}
+                    <a href="{% url 'frontend:login' %}" class="btn btn-primary btn-lg">
+                        <i class="fas fa-sign-in-alt me-2"></i>
+                        Se connecter
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-5">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-users fa-3x text-primary mb-3"></i>
+                <h5 class="card-title">Gestion des utilisateurs</h5>
+                <p class="card-text">
+                    Créez, modifiez et gérez les comptes utilisateurs avec des permissions granulaires.
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-user-friends fa-3x text-success mb-3"></i>
+                <h5 class="card-title">Gestion des groupes</h5>
+                <p class="card-text">
+                    Organisez vos utilisateurs en groupes pour une gestion simplifiée des permissions.
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-key fa-3x text-warning mb-3"></i>
+                <h5 class="card-title">Contrôle d'accès</h5>
+                <p class="card-text">
+                    Définissez des permissions précises pour contrôler l'accès aux ressources.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-clipboard-list fa-3x text-info mb-3"></i>
+                <h5 class="card-title">Journaux d'audit</h5>
+                <p class="card-text">
+                    Suivez toutes les actions des utilisateurs pour la sécurité et la conformité.
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-book fa-3x text-secondary mb-3"></i>
+                <h5 class="card-title">API REST</h5>
+                <p class="card-text">
+                    Intégrez facilement avec vos applications via notre API REST complète.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
